@@ -1,0 +1,19 @@
+<svg width="196" height="506" viewBox="0 0 196 506" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_g_489_702)">
+<path d="M190.394 13V493C190.394 497.418 186.812 501 182.394 501H13C8.58172 501 5 497.418 5 493V13C5 8.58172 8.58172 5 13 5H182.394C186.812 5 190.394 8.58171 190.394 13Z" stroke-width="8" stroke-linecap="round" stroke="black"/>
+<path d="M26.3906 128.515V31.7876C26.3906 27.3693 29.9723 23.7876 34.3906 23.7876H161.001C165.42 23.7876 169.001 27.3693 169.001 31.7876V128.515C169.001 132.933 165.42 136.515 161.001 136.515H34.3906C29.9723 136.515 26.3906 132.933 26.3906 128.515Z" fill="black" stroke-width="8" stroke-linecap="round" stroke="black"/>
+<path d="M26.3906 271.303V174.575C26.3906 170.157 29.9723 166.575 34.3906 166.575H161.001C165.42 166.575 169.001 170.157 169.001 174.575V271.303C169.001 275.721 165.42 279.303 161.001 279.303H34.3906C29.9723 279.303 26.3906 275.721 26.3906 271.303Z" fill="black" stroke-width="8" stroke-linecap="round" stroke="black"/>
+<path d="M26.3906 414.092V317.364C26.3906 312.946 29.9723 309.364 34.3906 309.364H161.001C165.42 309.364 169.001 312.946 169.001 317.364V414.092C169.001 418.51 165.42 422.092 161.001 422.092H34.3906C29.9723 422.092 26.3906 418.51 26.3906 414.092Z" fill="black" stroke-width="8" stroke-linecap="round" stroke="black"/>
+</g>
+<defs>
+<filter id="filter0_g_489_702" x="0" y="0" width="195.395" height="506" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.0625 0.0625" numOctaves="3" seed="1308" />
+<feDisplacementMap in="shape" scale="2" xChannelSelector="R" yChannelSelector="G" result="displacedImage" width="100%" height="100%" />
+<feMerge result="effect1_texture_489_702">
+<feMergeNode in="displacedImage"/>
+</feMerge>
+</filter>
+</defs>
+</svg>
