@@ -18,7 +18,8 @@ const printStrip = document.querySelector('.print-strip');
 const flash = document.querySelector('.flash');
 const status = document.querySelector('[role="status"]');
 
-const FLASH_DURATION = 160;
+const FLASH_LAMPS_DURATION = 160;
+const FLASH_WHITE_DURATION = 300;
 const PRINT_DURATION = 3000;
 const DONE_DURATION = 10000;
 const LAMP_COUNT = 5;
@@ -200,14 +201,18 @@ function beginCountdown() {
 }
 
 function takePhoto() {
+  setLights(topLights, LAMP_COUNT, true);
+  setLights(bottomLights, LAMP_COUNT, true);
+  timer = setTimeout(flashAndCapture, FLASH_LAMPS_DURATION);
+}
+
+function flashAndCapture() {
   if (video.readyState < 2 || !video.videoWidth) {
     cameraFailed(cameraAttempt, new Error('Нет изображения с камеры'));
     return;
   }
 
   const photo = captureFrame(video);
-  setLights(topLights, LAMP_COUNT, true);
-  setLights(bottomLights, LAMP_COUNT, true);
   flash.hidden = false;
 
   timer = setTimeout(() => {
@@ -225,7 +230,7 @@ function takePhoto() {
     updateProgress();
     setLights(bottomLights, 0);
     waitForNextGesture(true);
-  }, FLASH_DURATION);
+  }, FLASH_WHITE_DURATION);
 }
 
 function showReview() {

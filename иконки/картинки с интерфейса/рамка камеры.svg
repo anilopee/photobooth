@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="680" viewBox="0 0 900 680" fill="none">
+  <path d="M12 4.5C137 5 191 3.5 287 4.5S448 4 532 4.5 732 3.5 888 4.5Q896 4.5 896 12V668Q896 676 888 676H12Q4 676 4 668V12Q4 4.5 12 4.5Z" stroke="#141210" stroke-width="8" filter="url(#pencil)"/>
+  <defs>
+    <filter id="pencil" x="0" y="0" width="900" height="680" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="2" seed="1308"/>
+      <feDisplacementMap in="SourceGraphic" scale="2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>

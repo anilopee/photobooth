@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="376" height="264" viewBox="0 0 376 264" fill="none">
+  <g stroke="black" stroke-width="8" stroke-linecap="round" filter="url(#pencil)">
+    <path d="M28 12H348C356.837 12 364 19.1634 364 28V200C364 208.837 356.837 216 348 216H28C19.1634 216 12 208.837 12 200V28C12 19.1634 19.1634 12 28 12Z" fill="white"/>
+    <path d="M68.6944 96H308C312.418 96 316 99.5817 316 104V136C316 140.418 312.418 144 308 144H71.3611C67.2004 144 63.7342 140.811 63.3887 136.664L60.722 104.664C60.3334 100 64.0141 96 68.6944 96Z"/>
+  </g>
+  <defs>
+    <filter id="pencil" x="0" y="0" width="376" height="264" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".01" numOctaves="3" seed="5133"/>
+      <feDisplacementMap in="SourceGraphic" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>
