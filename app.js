@@ -1,5 +1,5 @@
 import { preparePalmDetector } from './gesture.js';
-import { captureFrame, drawStrip, loadOutline, SLOT_HEIGHT, SLOT_TOPS, STRIP_HEIGHT } from './strip.js';
+import { captureFrame, drawFinalStrip, drawMiniStrip, loadFinalArtwork, REVIEW_SLOT_CENTERS } from './strip.js';
 
 const booth = document.querySelector('.booth');
 const screens = [...document.querySelectorAll('.screen')];
@@ -10,26 +10,35 @@ const doneButton = document.querySelector('.done-button');
 const retakeButtons = [...document.querySelectorAll('.retake-button')];
 const video = document.querySelector('video');
 const hint = document.querySelector('.camera-hint');
+const handConfirmation = document.querySelector('.hand-confirmation');
 const loading = document.querySelector('.camera-loading');
 const errorPanel = document.querySelector('.camera-error');
 const miniStrip = document.querySelector('.mini-strip');
 const reviewStrip = document.querySelector('.review-strip');
 const printStrip = document.querySelector('.print-strip');
+const downloadStrip = document.createElement('canvas');
+const progress = document.querySelector('.session-progress');
+const progressTrack = progress.querySelector('.session-progress-track');
+const progressFill = progress.querySelector('.session-progress-fill');
+const progressArtwork = [...progressFill.querySelectorAll('[data-progress]')];
 const flash = document.querySelector('.flash');
 const status = document.querySelector('[role="status"]');
 
+const HAND_CONFIRMATION_DURATION = 650;
 const FLASH_LAMPS_DURATION = 160;
 const FLASH_WHITE_DURATION = 300;
 const PRINT_DURATION = 3000;
 const DONE_DURATION = 10000;
 const LAMP_COUNT = 5;
-const topLights = createLights('.lights--top');
-const bottomLights = createLights('.lights--bottom');
-const photos = Array(SLOT_TOPS.length).fill(null);
+const PROGRESS_BY_SCREEN = { start: 0, camera: 25, review: 50, printing: 75, done: 100 };
+const PROGRESS_INK_EDGE = { 0: 0, 25: 318, 50: 625, 75: 931, 100: 1233 };
+const countdownLights = createLights(document.querySelector('.lights--top'));
+const photos = Array(REVIEW_SLOT_CENTERS.length).fill(null);
 
 let screen = 'start';
 let cameraPhase;
-let outline;
+let reviewArtwork;
+let printArtwork;
 let waitForPalm;
 let stopPalmDetection;
 let stream;
@@ -38,10 +47,11 @@ let retaking = false;
 let timer;
 let cameraAttempt = 0;
 let exportUrl;
+let progressAnimation;
+let displayedProgress = 0;
 
 retakeButtons.forEach((button, index) => {
-  const center = (SLOT_TOPS[index] + SLOT_HEIGHT / 2) / STRIP_HEIGHT * 100;
-  button.style.setProperty('--slot-center', `${center}%`);
+  button.style.setProperty('--slot-center', `${REVIEW_SLOT_CENTERS[index]}%`);
   button.addEventListener('click', () => {
     if (screen !== 'review') return;
     releaseExport();
@@ -60,41 +70,81 @@ window.addEventListener('keydown', event => {
   if (event.key === 'Escape' && screen !== 'start') reset(true);
 });
 
-function createLights(selector) {
-  const row = document.querySelector(selector);
+function createLights(row) {
   return Array.from({ length: LAMP_COUNT }, () => {
     const lamp = document.createElement('span');
     lamp.className = 'lamp';
     lamp.dataset.lamp = 'off';
-    lamp.append(document.createElement('i'));
     row.append(lamp);
     return lamp;
   });
 }
 
-function setLights(row, count, flashing = false) {
-  row.forEach((lamp, index) => {
+function setCountdownLights(count, flashing = false) {
+  countdownLights.forEach((lamp, index) => {
     lamp.dataset.lamp = flashing ? 'flash' : index < count ? 'lit' : 'off';
   });
 }
 
-function updateProgress() {
-  const stages = { start: 0, camera: retaking || photos[0] ? 2 : 1, review: 3, printing: 4, done: 5 };
-  setLights(topLights, stages[screen]);
+function displayProgressArtwork(completion) {
+  displayedProgress = completion;
+  progressFill.hidden = completion === 0;
+  progressArtwork.forEach(image => { image.hidden = Number(image.dataset.progress) !== completion; });
+}
+
+function progressClip(completion) {
+  // Reveal the ink inside the SVG frame. The viewBox is 1242 × 52.
+  const edge = PROGRESS_INK_EDGE[completion];
+  return `inset(${9 / 52 * 100}% ${(1242 - edge) / 1242 * 100}% ${9 / 52 * 100}% ${9 / 1242 * 100}%)`;
+}
+
+function updateProgress(completion) {
+  const previous = Number(progress.getAttribute('aria-valuenow'));
+  if (completion === previous) return;
+
+  const visibleClip = getComputedStyle(progressFill).clipPath;
+  const from = progressAnimation && visibleClip !== 'none' ? visibleClip : progressClip(previous);
+  progressAnimation?.cancel();
+  progressAnimation = undefined;
+  progress.setAttribute('aria-valuenow', completion);
+
+  function settle() {
+    displayProgressArtwork(completion);
+    progressTrack.hidden = completion > 0;
+  }
+
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    settle();
+    return;
+  }
+
+  // The Figma drawings are cumulative, so the larger variant also contains the ink needed for a rollback.
+  displayProgressArtwork(Math.max(previous, completion, displayedProgress));
+  progressTrack.hidden = false;
+  const animation = progressFill.animate([{ clipPath: from }, { clipPath: progressClip(completion) }],
+    { duration: 480, easing: 'ease-in-out', fill: 'forwards' });
+  progressAnimation = animation;
+  animation.addEventListener('finish', () => {
+    if (progressAnimation !== animation) return;
+    settle();
+    animation.cancel();
+    progressAnimation = undefined;
+  }, { once: true });
 }
 
 function showScreen(next, message) {
   screen = next;
   booth.dataset.screen = next;
   screens.forEach(section => { section.hidden = section.id !== next; });
-  setLights(bottomLights, 0);
-  updateProgress();
+  setCountdownLights(0);
+  updateProgress(PROGRESS_BY_SCREEN[next]);
   status.textContent = message;
 }
 
 function setCameraPhase(next, message) {
   cameraPhase = next;
   hint.hidden = next !== 'waiting';
+  handConfirmation.hidden = next !== 'recognized';
   loading.hidden = next !== 'loading';
   errorPanel.hidden = next !== 'error';
   status.textContent = message;
@@ -102,7 +152,7 @@ function setCameraPhase(next, message) {
 
 function updateMiniStrip() {
   const visiblePhotos = photos.map((photo, index) => retaking && index === slot ? null : photo);
-  drawStrip(miniStrip, outline, visiblePhotos);
+  drawMiniStrip(miniStrip, visiblePhotos);
   miniStrip.setAttribute('aria-label', `Полоска, заполнено ${visiblePhotos.filter(Boolean).length} из ${photos.length}`);
 }
 
@@ -110,7 +160,7 @@ async function openCamera() {
   const attempt = ++cameraAttempt;
   showScreen('camera', 'Камера открывается');
   setCameraPhase('loading', 'Камера открывается');
-  if (outline) updateMiniStrip();
+  updateMiniStrip();
 
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('В этом окне камера недоступна');
@@ -132,17 +182,14 @@ async function openCamera() {
       return video.play();
     });
 
-    const [, , detector] = await Promise.all([
+    const [, detector, artwork] = await Promise.all([
       camera,
-      loadOutline().then(frame => {
-        if (attempt !== cameraAttempt) return;
-        outline = frame;
-        updateMiniStrip();
-      }),
       preparePalmDetector(),
+      loadFinalArtwork(),
     ]);
 
     if (attempt !== cameraAttempt) return;
+    [reviewArtwork, printArtwork] = artwork;
     waitForPalm = detector;
     waitForNextGesture(retaking || photos.some(Boolean));
   } catch (error) {
@@ -156,8 +203,7 @@ function cameraFailed(attempt, error) {
   clearTimeout(timer);
   closeCamera();
   flash.hidden = true;
-  setLights(bottomLights, 0);
-  updateProgress();
+  setCountdownLights(0);
   setCameraPhase('error', 'Камера недоступна. Попробуйте ещё раз.');
   retryButton.focus({ preventScroll: true });
   console.warn('Фотобудка:', error.message);
@@ -177,9 +223,14 @@ function waitForNextGesture(requireRelease) {
   const attempt = cameraAttempt;
   stopPalmDetection = waitForPalm(video, {
     requireRelease,
-    onPalm: beginCountdown,
+    onPalm: confirmPalm,
     onError: error => cameraFailed(attempt, error),
   });
+}
+
+function confirmPalm() {
+  setCameraPhase('recognized', 'Ладонь распознана');
+  timer = setTimeout(beginCountdown, HAND_CONFIRMATION_DURATION);
 }
 
 function beginCountdown() {
@@ -189,7 +240,7 @@ function beginCountdown() {
 
   function advance() {
     tick++;
-    setLights(bottomLights, tick);
+    setCountdownLights(tick);
     if (tick === LAMP_COUNT) {
       takePhoto();
       return;
@@ -201,8 +252,7 @@ function beginCountdown() {
 }
 
 function takePhoto() {
-  setLights(topLights, LAMP_COUNT, true);
-  setLights(bottomLights, LAMP_COUNT, true);
+  setCountdownLights(LAMP_COUNT, true);
   timer = setTimeout(flashAndCapture, FLASH_LAMPS_DURATION);
 }
 
@@ -227,8 +277,7 @@ function flashAndCapture() {
     }
 
     slot++;
-    updateProgress();
-    setLights(bottomLights, 0);
+    setCountdownLights(0);
     waitForNextGesture(true);
   }, FLASH_WHITE_DURATION);
 }
@@ -236,12 +285,13 @@ function flashAndCapture() {
 function showReview() {
   closeCamera();
   showScreen('review', 'Три кадра готовы. Можно переснять любой кадр или скачать полоску.');
-  drawStrip(reviewStrip, outline, photos);
+  drawFinalStrip(reviewStrip, reviewArtwork, photos);
+  drawFinalStrip(downloadStrip, printArtwork, photos);
   const review = cameraAttempt;
-  reviewStrip.toBlob(blob => {
+  downloadStrip.toBlob(blob => {
     if (screen !== 'review' || review !== cameraAttempt) return;
 
-    exportUrl = blob ? URL.createObjectURL(blob) : reviewStrip.toDataURL('image/png');
+    exportUrl = blob ? URL.createObjectURL(blob) : downloadStrip.toDataURL('image/png');
     confirmButton.href = exportUrl;
     confirmButton.removeAttribute('aria-disabled');
     confirmButton.focus({ preventScroll: true });
@@ -254,8 +304,10 @@ function confirmPhotos(event) {
     return;
   }
 
+  printStrip.width = reviewStrip.width;
+  printStrip.height = reviewStrip.height;
+  printStrip.getContext('2d', { alpha: false }).drawImage(reviewStrip, 0, 0);
   showScreen('printing', 'Фотополоска скачивается');
-  drawStrip(printStrip, outline, photos);
 
   timer = setTimeout(() => {
     showScreen('done', 'Готово');
@@ -276,7 +328,7 @@ function reset(focusStart) {
   closeCamera();
   releaseExport();
   photos.fill(null);
-  [miniStrip, reviewStrip, printStrip].forEach(canvas => { canvas.width = canvas.width; });
+  [miniStrip, reviewStrip, printStrip, downloadStrip].forEach(canvas => { canvas.width = canvas.width; });
   slot = 0;
   retaking = false;
   cameraPhase = undefined;
