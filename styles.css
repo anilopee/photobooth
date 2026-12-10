@@ -53,14 +53,6 @@ body { margin: 0; background: var(--paper); color: var(--ink); }
   pointer-events: none;
 }
 
-.session-progress::before {
-  content: '';
-  position: absolute;
-  inset: 7% .3%;
-  border-radius: calc(5 * var(--design-pixel));
-  background: var(--paper);
-}
-
 .session-progress-track, .session-progress-fill, .session-progress-fill img {
   position: absolute;
   inset: 0;
@@ -209,11 +201,13 @@ body { margin: 0; background: var(--paper); color: var(--ink); }
 .strip { display: block; }
 
 .mini-strip {
+  --mini-strip-width: calc(104 * var(--design-pixel));
   position: absolute;
   top: calc(50% - var(--camera-height) / 2 - 6 * var(--design-pixel));
-  left: calc(50% + 520 * var(--design-pixel));
-  width: calc(104 * var(--design-pixel));
+  left: calc(50% + (var(--camera-width) + var(--panel-width)) / 4 - var(--mini-strip-width) / 2);
+  width: var(--mini-strip-width);
   height: auto;
+  border-radius: calc(6 * var(--design-pixel));
 }
 
 .review-layout {
@@ -228,6 +222,11 @@ body { margin: 0; background: var(--paper); color: var(--ink); }
 
 .review-photos { position: relative; }
 .review-strip { height: var(--strip-height); width: auto; }
+.review-strip, .print-strip {
+  /* The 10 px edge slice contains an 8 px ink line. */
+  border: calc(var(--stroke-small) * 1.25) solid transparent;
+  border-image: url('макеты/review.png') 10;
+}
 
 .retake-button {
   position: absolute;
@@ -300,7 +299,6 @@ body { margin: 0; background: var(--paper); color: var(--ink); }
   }
 
   .lights { width: 88%; }
-  .mini-strip { left: 87.5%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
