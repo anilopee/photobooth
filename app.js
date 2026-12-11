@@ -25,6 +25,7 @@ const flash = document.querySelector('.flash');
 const status = document.querySelector('[role="status"]');
 
 const HAND_CONFIRMATION_DURATION = 650;
+const COUNTDOWN_INTERVAL = 750;
 const FLASH_LAMPS_DURATION = 160;
 const FLASH_WHITE_DURATION = 300;
 const PRINT_DURATION = 3000;
@@ -74,7 +75,7 @@ function createLights(row) {
   return Array.from({ length: LAMP_COUNT }, () => {
     const lamp = document.createElement('span');
     lamp.className = 'lamp';
-    lamp.dataset.lamp = 'off';
+    lamp.dataset.lamp = 'lit';
     row.append(lamp);
     return lamp;
   });
@@ -136,7 +137,7 @@ function showScreen(next, message) {
   screen = next;
   booth.dataset.screen = next;
   screens.forEach(section => { section.hidden = section.id !== next; });
-  setCountdownLights(0);
+  setCountdownLights(next === 'camera' ? 0 : LAMP_COUNT);
   updateProgress(PROGRESS_BY_SCREEN[next]);
   status.textContent = message;
 }
@@ -203,7 +204,7 @@ function cameraFailed(attempt, error) {
   clearTimeout(timer);
   closeCamera();
   flash.hidden = true;
-  setCountdownLights(0);
+  setCountdownLights(LAMP_COUNT);
   setCameraPhase('error', 'Камера недоступна. Попробуйте ещё раз.');
   retryButton.focus({ preventScroll: true });
   console.warn('Фотобудка:', error.message);
@@ -245,10 +246,10 @@ function beginCountdown() {
       takePhoto();
       return;
     }
-    timer = setTimeout(advance, start + (tick + 1) * 1000 - performance.now());
+    timer = setTimeout(advance, start + (tick + 1) * COUNTDOWN_INTERVAL - performance.now());
   }
 
-  timer = setTimeout(advance, 1000);
+  timer = setTimeout(advance, COUNTDOWN_INTERVAL);
 }
 
 function takePhoto() {

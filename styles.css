@@ -125,6 +125,10 @@ body { margin: 0; background: var(--paper); color: var(--ink); }
   background-image: url('иконки/figma/lamp-on.svg');
 }
 
+.lamp[data-lamp="lit"] {
+  box-shadow: 0 0 calc(var(--dot-size) * .28) calc(var(--dot-size) * .045) #ffd36bb0;
+}
+
 .lamp[data-lamp="flash"] {
   scale: 1.14;
   background: var(--bulb-flash);
