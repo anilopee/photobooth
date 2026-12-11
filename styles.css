@@ -181,6 +181,9 @@ body { margin: 0; background: var(--paper); color: var(--ink); }
   height: auto;
 }
 
+.camera-frame[data-hint-ink="white"] .camera-hint { color: var(--paper); }
+.camera-frame[data-hint-ink="white"] .camera-hint img { filter: brightness(0) invert(1); }
+
 .hand-motion { position: absolute; inset: 0; }
 .hand-confirmation { animation: show-confirmation 180ms ease-out both; }
 @keyframes show-confirmation { from { opacity: 0; } to { opacity: 1; } }

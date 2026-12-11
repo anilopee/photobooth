@@ -9,6 +9,7 @@ const confirmButton = document.querySelector('.confirm-button');
 const doneButton = document.querySelector('.done-button');
 const retakeButtons = [...document.querySelectorAll('.retake-button')];
 const video = document.querySelector('video');
+const cameraFrame = video.parentElement;
 const hint = document.querySelector('.camera-hint');
 const handConfirmation = document.querySelector('.hand-confirmation');
 const loading = document.querySelector('.camera-loading');
@@ -25,6 +26,8 @@ const flash = document.querySelector('.flash');
 const status = document.querySelector('[role="status"]');
 
 const HAND_CONFIRMATION_DURATION = 650;
+const HINT_INK_INTERVAL = 250;
+const HINT_SAMPLE_SIZE = 12;
 const COUNTDOWN_INTERVAL = 750;
 const FLASH_LAMPS_DURATION = 160;
 const FLASH_WHITE_DURATION = 300;
@@ -46,6 +49,8 @@ let stream;
 let slot = 0;
 let retaking = false;
 let timer;
+let hintInkTimer;
+let hintSample;
 let cameraAttempt = 0;
 let exportUrl;
 let progressAnimation;
@@ -149,6 +154,42 @@ function setCameraPhase(next, message) {
   loading.hidden = next !== 'loading';
   errorPanel.hidden = next !== 'error';
   status.textContent = message;
+
+  clearInterval(hintInkTimer);
+  if (next === 'waiting' || next === 'recognized') {
+    const activeHint = next === 'waiting' ? hint : handConfirmation;
+    updateHintInk(activeHint);
+    hintInkTimer = setInterval(() => updateHintInk(activeHint), HINT_INK_INTERVAL);
+  }
+}
+
+function updateHintInk(activeHint) {
+  if (video.readyState < 2 || !activeHint.clientWidth) return;
+
+  if (!hintSample) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = HINT_SAMPLE_SIZE;
+    hintSample = canvas.getContext('2d', { willReadFrequently: true });
+    if (!hintSample) return;
+  }
+
+  // Sample the part of the frame directly behind the centered hint.
+  const scale = Math.max(video.clientWidth / video.videoWidth, video.clientHeight / video.videoHeight);
+  const size = activeHint.clientWidth / scale;
+  hintSample.drawImage(video, (video.videoWidth - size) / 2, (video.videoHeight - size) / 2,
+    size, size, 0, 0, HINT_SAMPLE_SIZE, HINT_SAMPLE_SIZE);
+
+  const pixels = hintSample.getImageData(0, 0, HINT_SAMPLE_SIZE, HINT_SAMPLE_SIZE).data;
+  let luminance = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    luminance += .2126 * pixels[i] + .7152 * pixels[i + 1] + .0722 * pixels[i + 2];
+  }
+
+  const average = luminance / (pixels.length / 4);
+  // A small gap between thresholds prevents flicker on borderline frames.
+  const threshold = cameraFrame.dataset.hintInk === 'white' ? 138 : 118;
+  const ink = average < threshold ? 'white' : 'black';
+  if (cameraFrame.dataset.hintInk !== ink) cameraFrame.dataset.hintInk = ink;
 }
 
 function updateMiniStrip() {
@@ -212,6 +253,8 @@ function cameraFailed(attempt, error) {
 
 function closeCamera() {
   cameraAttempt++;
+  clearInterval(hintInkTimer);
+  delete cameraFrame.dataset.hintInk;
   stopPalmDetection?.();
   stopPalmDetection = undefined;
   stream?.getTracks().forEach(track => track.stop());
